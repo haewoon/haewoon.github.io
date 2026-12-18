@@ -46,9 +46,8 @@ const highlights = [
     description: "We used social media data to create fictional people who represent distinct groups within an online audience.",
   },
   {
-    id: "C94", venue: "Findings of EMNLP",
-    title: "Same Symptoms, Different Severity?",
-    description: "We tested whether gender cues change how language models rate the severity of identical depression symptoms.",
+    id: "C97",
+    description: "Achievement rates fell after games joined subscription catalogs. I show how a changing player population complicates comparisons of game difficulty and engagement.",
   },
   {
     id: "C95", venue: "AIES",
@@ -62,8 +61,16 @@ const highlights = [
   },
 ].map(work => {
   const paper = publications.find(p => p.id === work.id);
-  if (!paper?.url) throw new Error(`Missing publication link for ${work.id}`);
-  return { ...work, year: paper.year, href: paper.url, theme: paper.theme };
+  if (!paper || (!paper.url && !paper.accepted)) throw new Error(`Missing publication link for ${work.id}`);
+  const venue = work.venue ?? paper.venue;
+  return {
+    ...work,
+    title: work.title ?? paper.title,
+    venue: paper.accepted ? `${venue} · Accepted` : venue,
+    year: paper.year,
+    href: paper.url,
+    theme: paper.theme,
+  };
 });
 
 const selectedWorkGroups = themes.map(([title, color, question], i) => ({
@@ -154,7 +161,7 @@ const selectedWorkGroups = themes.map(([title, color, question], i) => ({
           <ol class="paper-list">
             {group.papers.map((paper) => (
               <li id={`selected-${paper.id}`}>
-                <a href={paper.href}>
+                <a href={paper.href ?? undefined}>
                   <span class="paper-meta">
                     <span>{paper.year}</span>
                     <span>{paper.venue}</span>
@@ -163,7 +170,7 @@ const selectedWorkGroups = themes.map(([title, color, question], i) => ({
                     <span class="paper-title">{paper.title}</span>
                     <span class="paper-description">{paper.description}</span>
                   </span>
-                  <span class="paper-arrow" aria-hidden="true">↗</span>
+                  {paper.href && <span class="paper-arrow" aria-hidden="true">↗</span>}
                 </a>
               </li>
             ))}
@@ -421,6 +428,7 @@ const selectedWorkGroups = themes.map(([title, color, question], i) => ({
     list-style: none;
   }
   .paper-list li:target a { background: #e2eaff; }
+  .paper-list a:not([href]) { cursor: default; }
   .paper-list li + li { border-top: 1px solid #cbd7e0; }
   .paper-list a {
     display: grid;
@@ -432,7 +440,7 @@ const selectedWorkGroups = themes.map(([title, color, question], i) => ({
     text-decoration: none;
     transition: background 120ms ease, padding 120ms ease;
   }
-  .paper-list a:hover {
+  .paper-list a[href]:hover {
     padding-right: 16px;
     padding-left: 22px;
     background: #ffffff;
@@ -529,7 +537,7 @@ const selectedWorkGroups = themes.map(([title, color, question], i) => ({
       gap: 10px 16px;
       padding: 22px 4px;
     }
-    .paper-list a:hover { padding-right: 8px; padding-left: 8px; }
+    .paper-list a[href]:hover { padding-right: 8px; padding-left: 8px; }
     .paper-meta {
       grid-column: 1;
       grid-template-columns: auto auto;

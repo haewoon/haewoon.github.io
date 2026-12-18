@@ -1,11 +1,11 @@
 import papers from "./research.json";
 import { themes } from "./themes";
 
-// Editorial coding of the 113 CV entries. Use a second theme for a substantive
+// Editorial coding of CV entries. Use a second theme for a substantive
 // question or result, not a shared platform, geographic setting or method.
 // Sources: SoDA Lab overrides.yml (including alternate titles for C91, J19,
 // C65, C30, C90, C80). Additional records: SMU 5326 and 6288, arXiv 2508.03247
-// and 2612.04986, Nature d41586-026-03822-5 (Correspondence).
+// and 2612.04986, Nature d41586-026-03822-5 (Correspondence), and the C97 accepted manuscript.
 const [attention, order, culture, representation, ai] = [0,1,2,3,4];
 const readings: Record<string, [number[],string]> = {
   C14: [[order], "When someone unfollows you on Twitter, how likely are you to unfollow them in return?"],
@@ -42,6 +42,7 @@ const readings: Record<string, [number[],string]> = {
   C38: [[representation], "How do people in Qatar adapt social platforms to express identities the designers may have overlooked?"],
   C26: [[attention], "How does the cultural mix of a person’s Twitter network relate to the solidarity they express after an attack?"],
 
+  C97: [[attention], "When a subscription brings new players to a game, what does its achievement rate tell us about the people playing it?"],
   J8: [[attention], "Can personas built from viewing behavior predict the content different audiences prefer?"],
   J4: [[culture], "How can thousands of audience segments become a handful of culturally grounded personas?"],
   C42: [[attention], "Which videos reach enough viewers while still distinguishing one audience from another?"],

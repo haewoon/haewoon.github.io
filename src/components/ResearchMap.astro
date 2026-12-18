@@ -42,7 +42,7 @@ const groups = themes.map(([name,color,question],i) => ({
             const slot = atYear.indexOf(p);
             return <button class="dot" data-id={p.id} aria-label={`${p.year} · ${p.title}`}
               style={`--x:${50+40*x}%;--y:${50+40*y}%;--year:${p.year-first+1};--row:${Math.floor(slot/2)+1};--offset:${atYear.length===1?0:slot%2?8:-8}px`}>
-              <span>{p.year}</span><span>{p.title}</span>
+              <span>{p.year}</span><span>{p.title}{p.accepted && ` (${p.venue}, accepted)`}</span>
             </button>
           })}
         </div>
@@ -91,7 +91,7 @@ const groups = themes.map(([name,color,question],i) => ({
   const dots = new Map([...root.querySelectorAll<HTMLButtonElement>(".dot")].map(d=>[d.dataset.id!,d]));
   // Editorial reading paths, not citations or similarity scores.
   const paths = [
-    ["C3","C9","C49","C96"], ["C16","C91","J22"], ["C33","C85","C94"],
+    ["C3","C9","C49","C96"], ["C73","C97","C96"], ["C16","C91","J22"], ["C33","C85","C94"],
     ["C55","J12","J20","C90"], ["C49","C68","J12"], ["C94","C87","C95"],
     ["C16","J16","C81"], ["J20","C85"], ["C90","C93","J23"]
   ];
@@ -186,7 +186,7 @@ const groups = themes.map(([name,color,question],i) => ({
   function openPaper(id:string){
     const p=papers.find(q=>q.id===id)!;
     const section=dots.get(id)!.closest("section")!;
-    modal.querySelector(".meta")!.textContent=p.year+" · "+section.querySelector(".label")!.firstChild!.textContent;
+    modal.querySelector(".meta")!.textContent=p.year+(p.accepted ? ` · ${p.venue} · Accepted` : "")+" · "+section.querySelector(".label")!.firstChild!.textContent;
     modal.querySelector("h3")!.textContent=p.title;
     const secondary=p.tags.slice(1).map(i=>themes[i][0]).join(" · ");
     const question=p.question;
@@ -195,7 +195,9 @@ const groups = themes.map(([name,color,question],i) => ({
     bridge.textContent=question ?? "";
     modal.querySelector(".topic")!.textContent=p.topic+(secondary ? " · Also in "+secondary : "");
     const source=modal.querySelector<HTMLAnchorElement>(".source")!;
-    source.href=p.url || "https://scholar.google.com/scholar?q="+encodeURIComponent(p.title);
+    source.hidden=!!p.accepted && !p.url;
+    if(source.hidden) source.removeAttribute("href");
+    else source.href=p.url || "https://scholar.google.com/scholar?q="+encodeURIComponent(p.title);
     source.textContent=p.url?"View publication ↗":"Search Google Scholar ↗";
     const selected=modal.querySelector<HTMLAnchorElement>(".selected")!;
     selected.hidden=!document.getElementById("selected-"+id);
