@@ -1,111 +1,90 @@
 ---
 import Base from "../layouts/Base.astro";
 import scholar from "../data/scholar.json";
+import ResearchMap from "../components/ResearchMap.astro";
+import { themes } from "../data/themes";
+import publications from "../data/research.json";
 
 const title = "Haewoon Kwak | Computational Social Scientist";
 const description =
-  "Haewoon Kwak studies networked public life, AI-mediated judgment, and social dynamics among AI agents.";
+  "Haewoon Kwak studies attention, online communities, culture and beliefs, how models represent people, and how AI systems act in social settings.";
 
-const researchLayers = [
+const highlights = [
   {
-    number: "01",
-    relation: "Human ↔ Human",
-    title: "Networked public life",
-    question: "How do people organize, influence one another, and form beliefs in networked environments?",
-    detail: "Platforms · influence · beliefs",
+    id: "C9", venue: "WWW",
+    title: "What is Twitter, a Social Network or a News Media?",
+    description: "We mapped who followed whom on early Twitter and traced how news spread beyond those ties.",
   },
   {
-    number: "02",
-    relation: "Human ↔ AI",
-    title: "AI-mediated practice",
-    question: "How does AI reshape human interpretation and judgment—and whose outcomes change?",
-    detail: "Mediation · judgment · fairness",
+    id: "C96", venue: "ICWSM · Accepted",
+    title: "What Crosses Borders on Netflix?",
+    description: "I studied which titles made the Netflix Top 10 outside their home countries across 94 markets.",
   },
   {
-    number: "03",
-    relation: "AI ↔ AI",
-    title: "Agent societies",
-    question: "Which social dynamics emerge when AI agents coordinate, lead, and form norms?",
-    detail: "Coordination · leadership · norms",
+    id: "C16", venue: "WWW",
+    title: "STFU NOOB! Predicting Crowdsourced Decisions on Toxic Behavior in Online Games",
+    description: "Can we predict when a community of players will vote to punish a player for misconduct?",
   },
-];
+  {
+    id: "C77", venue: "ICWSM",
+    title: "“This Is Fake News”",
+    description: "We studied how Twitter users challenged false claims about COVID-19 on their own initiative.",
+  },
+  {
+    id: "C26", venue: "ICWSM",
+    title: "Are You Charlie or Ahmed?",
+    description: "We studied how people from different cultural backgrounds expressed solidarity on Twitter after the Charlie Hebdo attack.",
+  },
+  {
+    id: "J20", venue: "Nature Human Behaviour",
+    title: "A Semantic Embedding Space for Human Beliefs",
+    description: "We used online debates to map how beliefs fit together and predict which beliefs a person might adopt next.",
+  },
+  {
+    id: "J8", venue: "ACM TWEB",
+    title: "Imaginary People Representing Real Numbers",
+    description: "We used social media data to create fictional people who represent distinct groups within an online audience.",
+  },
+  {
+    id: "C94", venue: "Findings of EMNLP",
+    title: "Same Symptoms, Different Severity?",
+    description: "We tested whether gender cues change how language models rate the severity of identical depression symptoms.",
+  },
+  {
+    id: "C95", venue: "AIES",
+    title: "When AI Becomes Routine",
+    description: "I traced a decade of Korean Go commentary to understand how AI became part of everyday expert analysis.",
+  },
+  {
+    id: "J22", venue: "TMLR",
+    title: "Leadership as Coordination Control",
+    description: "I tested when a leader can help a team of AI agents recover after a majority starts with the wrong answer.",
+  },
+].map(work => {
+  const paper = publications.find(p => p.id === work.id);
+  if (!paper?.url) throw new Error(`Missing publication link for ${work.id}`);
+  return { ...work, year: paper.year, href: paper.url, theme: paper.theme };
+});
 
-const selectedWorkGroups = [
-  {
-    number: "01",
-    relation: "Human ↔ Human",
-    title: "Networked public life",
-    papers: [
-      {
-        year: "2010",
-        venue: "The Web Conference",
-        title: "What is Twitter, a Social Network or a News Media?",
-        description:
-          "Characterizes the topology and information dynamics of early Twitter at whole-platform scale.",
-        href: "https://doi.org/10.1145/1772690.1772751",
-      },
-      {
-        year: "2025",
-        venue: "Nature Human Behaviour",
-        title: "A Semantic Embedding Space for Human Beliefs",
-        description:
-          "Uses language models and online debates to map how beliefs cohere and which beliefs people adopt next.",
-        href: "https://www.nature.com/articles/s41562-025-02228-z",
-      },
-    ],
-  },
-  {
-    number: "02",
-    relation: "Human ↔ AI",
-    title: "AI-mediated practice",
-    papers: [
-      {
-        year: "2026",
-        venue: "AIES",
-        title: "When AI Becomes Routine",
-        description:
-          "Traces how AI became ordinary—and increasingly invisible—infrastructure across a decade of Korean Go commentary.",
-        href: "https://arxiv.org/abs/2607.28332",
-      },
-      {
-        year: "2026",
-        venue: "Findings of EMNLP",
-        title: "Same Symptoms, Different Severity?",
-        description:
-          "Tests whether identical symptoms receive different LLM severity judgments under gendered cues, and develops a symptom-grounded mitigation.",
-        href: "https://aclanthology.org/2026.findings-emnlp.1031/",
-      },
-    ],
-  },
-  {
-    number: "03",
-    relation: "AI ↔ AI",
-    title: "Agent societies",
-    papers: [
-      {
-        year: "2026",
-        venue: "TMLR",
-        title: "Leadership as Coordination Control",
-        description:
-          "Tests when explicit leadership helps multi-agent LLM teams recover from an initially wrong majority.",
-        href: "https://arxiv.org/abs/2606.19111",
-      },
-    ],
-  },
-];
+const selectedWorkGroups = themes.map(([title, color, question], i) => ({
+  number: String(i + 1).padStart(2, "0"),
+  title, color, question,
+  papers: highlights.filter(p => p.theme === i),
+}));
 ---
 
 <Base title={title} description={description} wide>
   <header class="hero">
     <div class="hero-copy">
       <p class="eyebrow">Computational social scientist</p>
-      <h1>I study how people and AI shape one another across networked public life.</h1>
+      <h1>What captures our attention?<br />How does culture shape us?<br />How do we organize ourselves?</h1>
       <p class="dek">
-        My work follows social systems from networked public life, through
-        AI-mediated practice, to emerging agent societies.
+        I study these questions across online communities and digital platforms.
+        I also ask how computational models represent people and what happens
+        when AI becomes a social actor.
       </p>
       <div class="hero-actions" aria-label="Primary links">
-        <a class="primary-action" href="#research-map">Explore the research</a>
+        <a class="primary-action" href="#research-map">Explore the research map</a>
         <a href="/PDFs/haewoon_CV.pdf">Read my CV <span aria-hidden="true">↗</span></a>
       </div>
     </div>
@@ -143,51 +122,38 @@ const selectedWorkGroups = [
   <section class="research-map" id="research-map" aria-labelledby="research-heading">
     <div class="section-intro">
       <p class="eyebrow">Research map</p>
-      <h2 id="research-heading">One question, across three forms of social interaction</h2>
+      <h2 id="research-heading">Five themes across two decades</h2>
       <p>
-        How can we understand social behavior well enough to build more
-        trustworthy online public spaces?
+        Explore {publications.length} publications by theme or year.
+        Choose a theme name on the map to browse its papers.
       </p>
     </div>
-
-    <ol class="layers">
-      {researchLayers.map((layer) => (
-        <li>
-          <div class="layer-marker">
-            <span class="layer-number" aria-hidden="true">{layer.number}</span>
-            <span class="layer-relation">{layer.relation}</span>
-          </div>
-          <h3>{layer.title}</h3>
-          <p class="layer-question">{layer.question}</p>
-          <p class="layer-detail">{layer.detail}</p>
-        </li>
-      ))}
-    </ol>
+    <ResearchMap />
   </section>
 
   <section class="selected" aria-labelledby="selected-heading">
     <div class="section-intro selected-intro">
       <p class="eyebrow">Selected work</p>
-      <h2 id="selected-heading">The same three interactions, in practice</h2>
+      <h2 id="selected-heading">Questions behind the papers</h2>
       <p>
-        Five studies follow the same movement—from human networks, through
-        human–AI practice, to agent societies.
+        Two studies from each theme show how a question travels across settings,
+        from Twitter to Netflix or from online games to public health debates.
       </p>
     </div>
 
     <div class="work-groups">
       {selectedWorkGroups.map((group) => (
-        <section class="work-group" aria-labelledby={`work-group-${group.number}`}>
+        <section class="work-group" style={`--theme:${group.color}`} aria-labelledby={`work-group-${group.number}`}>
           <header class="work-group-header">
             <span class="work-group-number" aria-hidden="true">{group.number}</span>
             <div class="work-group-heading">
-              <p>{group.relation}</p>
               <h3 id={`work-group-${group.number}`}>{group.title}</h3>
+              <p>{group.question}</p>
             </div>
           </header>
           <ol class="paper-list">
             {group.papers.map((paper) => (
-              <li>
+              <li id={`selected-${paper.id}`}>
                 <a href={paper.href}>
                   <span class="paper-meta">
                     <span>{paper.year}</span>
@@ -210,15 +176,19 @@ const selectedWorkGroups = [
   <section class="about" aria-labelledby="about-heading">
     <div>
       <p class="eyebrow">About</p>
-      <h2 id="about-heading">Large-scale evidence, social questions.</h2>
+      <h2 id="about-heading">Haewoon Kwak</h2>
     </div>
     <div class="about-copy">
       <p>
-        I am an Associate Professor at Indiana University Bloomington. I use
-        large-scale behavioral data, network analysis, natural language
-        processing, and experiments to study how people behave, interact, and
-        organize online, and how those dynamics change when AI enters the
-        system.
+        I’m an Associate Professor at Indiana University Bloomington, where
+        I co-direct the Social Data and AI Lab with Jisun An.
+      </p>
+      <p>
+        My early work traced how people formed ties and shared information
+        on social networks. Today I also study how communities enforce rules,
+        how language reflects beliefs, and how people use AI to make decisions.
+        I combine network analysis, natural language processing, and experiments
+        to study these questions in human groups and teams of AI agents.
       </p>
       <p>
         For the lab's full publication archive, current news, team, and
@@ -261,18 +231,19 @@ const selectedWorkGroups = [
   .hero {
     display: grid;
     grid-template-columns: minmax(0, 1.7fr) minmax(270px, 0.72fr);
-    gap: clamp(48px, 8vw, 108px);
-    align-items: end;
-    padding: clamp(36px, 7vw, 82px) 0 clamp(64px, 9vw, 112px);
+    gap: clamp(32px, 5vw, 68px);
+    align-items: center;
+    padding: clamp(32px, 5vw, 64px) 0 clamp(48px, 6vw, 76px);
   }
+  .hero-copy { container-type: inline-size; }
   .hero h1 {
     max-width: 760px;
     margin: 0;
     font-family: inherit;
-    font-size: 48px;
+    font-size: clamp(18px, 6.55cqw, 50px);
     font-weight: 650;
     letter-spacing: inherit;
-    line-height: 1.5;
+    line-height: 1.18;
     text-wrap: balance;
   }
   .dek {
@@ -280,7 +251,7 @@ const selectedWorkGroups = [
     margin: 30px 0 0;
     color: #33485c;
     font-family: inherit;
-    font-size: 22px;
+    font-size: 21px;
     line-height: 1.5;
     text-wrap: balance;
   }
@@ -368,7 +339,7 @@ const selectedWorkGroups = [
   }
   .metrics span {
     margin-top: 5px;
-    color: #68798a;
+    color: #506174;
     font-size: 12px;
     letter-spacing: inherit;
     line-height: normal;
@@ -377,7 +348,7 @@ const selectedWorkGroups = [
   .metrics-date { margin: 12px 0 0; color: #7b8998; font-size: 12px; line-height: normal; }
   .research-map, .selected, .about { border-top: 1px solid #b9c8d4; }
   .research-map {
-    padding: clamp(64px, 9vw, 110px) clamp(24px, 4vw, 48px);
+    padding: clamp(36px, 5vw, 60px) clamp(24px, 4vw, 48px);
     background: #f8fafc;
   }
   .section-intro {
@@ -393,7 +364,7 @@ const selectedWorkGroups = [
     font-size: 40px;
     font-weight: 650;
     letter-spacing: inherit;
-    line-height: 1.5;
+    line-height: 1.18;
     text-wrap: balance;
   }
   .section-intro > p:last-child {
@@ -402,115 +373,40 @@ const selectedWorkGroups = [
     font-size: 14px;
     line-height: 1.5;
   }
-  .layers {
-    position: relative;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0;
-    margin: 62px 0 0;
-    padding: 0;
-    list-style: none;
-  }
-  .layers::before {
-    position: absolute;
-    top: 20px;
-    right: 0;
-    left: 0;
-    height: 1px;
-    background: #b9c8d4;
-    content: "";
-  }
-  .layers li { position: relative; padding: 0 34px 0 0; }
-  .layers li + li { padding-left: 34px; border-left: 1px solid #cbd7e0; }
-  .layer-marker {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    width: max-content;
-    padding-right: 12px;
-    background: #f8fafc;
-  }
-  .layer-number {
-    display: grid;
-    width: 41px;
-    height: 41px;
-    place-items: center;
-    background: #f8fafc;
-    border: 1px solid #315ff4;
-    border-radius: 50%;
-    color: #315ff4;
-    font-size: 12px;
-    font-weight: 600;
-    line-height: normal;
-  }
-  .layer-relation {
-    color: #315ff4;
-    font-size: 12px;
-    font-weight: 600;
-    line-height: normal;
-    text-transform: uppercase;
-  }
-  .layers h3 {
-    margin: 22px 0 12px;
-    font-family: inherit;
-    font-size: 24px;
-    font-weight: 650;
-    letter-spacing: inherit;
-    line-height: 1.5;
-  }
-  .layer-question {
-    min-height: 78px;
-    margin: 0;
-    color: #33485c;
-    font-size: 14px;
-    line-height: 1.5;
-  }
-  .layer-detail {
-    margin: 22px 0 0;
-    color: #5f7285;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: inherit;
-    line-height: normal;
-    text-transform: uppercase;
-  }
   .selected { padding: clamp(64px, 9vw, 110px) 0; }
   .selected-intro { margin-bottom: 52px; }
   .work-groups { border-top: 1px solid #b9c8d4; }
   .work-group {
     display: grid;
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: 260px minmax(0, 1fr);
     border-bottom: 1px solid #b9c8d4;
   }
   .work-group-header {
-    padding: 28px 28px 28px 8px;
+    padding: 26px 22px;
     border-right: 1px solid #cbd7e0;
-    background: #f1f5f8;
+    background: color-mix(in srgb, var(--theme) 6%, white);
   }
   .work-group-number {
     display: grid;
     width: 32px;
     height: 32px;
     place-items: center;
-    border: 1px solid #315ff4;
+    border: 1px solid var(--theme);
     border-radius: 50%;
-    color: #315ff4;
+    color: var(--theme);
     font-size: 12px;
     font-weight: 600;
     line-height: normal;
   }
   .work-group-heading { margin-top: 18px; }
   .work-group-heading p {
-    margin: 0 0 5px;
-    color: #315ff4;
-    font-size: 12px;
-    font-weight: 600;
-    line-height: normal;
-    text-transform: uppercase;
+    margin: 10px 0 0;
+    color: #33485c;
+    font-size: 14px;
+    line-height: 1.5;
   }
   .work-group-header h3 {
+    color: var(--theme);
     margin: 0;
     font-family: inherit;
     font-size: 18px;
@@ -524,27 +420,28 @@ const selectedWorkGroups = [
     background: rgba(255, 255, 255, 0.74);
     list-style: none;
   }
+  .paper-list li:target a { background: #e2eaff; }
   .paper-list li + li { border-top: 1px solid #cbd7e0; }
   .paper-list a {
     display: grid;
-    grid-template-columns: 150px minmax(0, 1fr) 24px;
+    grid-template-columns: 128px minmax(0, 1fr) 24px;
     gap: 24px;
     align-items: center;
-    padding: 24px 8px;
+    padding: 24px 12px 24px 22px;
     color: #0b1f33;
     text-decoration: none;
     transition: background 120ms ease, padding 120ms ease;
   }
   .paper-list a:hover {
     padding-right: 16px;
-    padding-left: 16px;
+    padding-left: 22px;
     background: #ffffff;
   }
   .paper-meta {
     display: grid;
     grid-template-columns: 42px 1fr;
     gap: 8px;
-    color: #68798a;
+    color: #506174;
     font-size: 12px;
     font-weight: 600;
     letter-spacing: inherit;
@@ -565,7 +462,7 @@ const selectedWorkGroups = [
     max-width: 650px;
     margin-top: 6px;
     color: #44576a;
-    font-size: 12px;
+    font-size: 14px;
     line-height: 1.5;
   }
   .paper-arrow { color: #315ff4; font-size: 18px; line-height: normal; text-align: right; }
@@ -598,9 +495,8 @@ const selectedWorkGroups = [
   }
   .contact-links a { color: #0b1f33; text-decoration: none; }
   .contact-links a:hover { color: #315ff4; }
-  @media (max-width: 860px) {
+  @media (max-width: 960px) {
     .hero { grid-template-columns: 1fr; align-items: start; }
-    .hero h1 { font-size: 44px; }
     .section-intro h2, .about h2 { font-size: 36px; }
     .identity { max-width: 420px; }
     .section-intro { grid-template-columns: 150px 1fr; }
@@ -608,39 +504,26 @@ const selectedWorkGroups = [
     .work-group { grid-template-columns: 180px minmax(0, 1fr); }
     .paper-list a { grid-template-columns: 110px minmax(0, 1fr) 24px; gap: 18px; }
   }
-  @media (max-width: 640px) {
+  @media (max-width: 740px) {
     :global(body) { padding: 28px 20px; background: #edf3f7; }
     .hero { gap: 48px; padding: 24px 0 68px; }
-    .hero h1 { font-size: 40px; }
     .section-intro h2, .about h2 { font-size: 32px; }
     .dek { margin-top: 24px; font-size: 20px; }
     .identity { max-width: none; }
     .section-intro, .about { grid-template-columns: 1fr; gap: 18px; }
     .section-intro .eyebrow { margin-top: 0; margin-bottom: 2px; }
     .section-intro > p:last-child { grid-column: auto; margin-top: 4px; }
-    .layers { grid-template-columns: 1fr; gap: 0; margin-top: 42px; }
-    .layers::before {
-      top: 0;
-      bottom: 0;
-      left: 20px;
-      width: 1px;
-      height: auto;
-    }
-    .layers li, .layers li + li { padding: 0 0 36px 68px; border-left: 0; }
-    .layers li:last-child { padding-bottom: 0; }
-    .layer-marker { margin-left: -68px; }
-    .layers h3 { margin-top: 14px; }
-    .layer-question { min-height: auto; }
     .work-group { grid-template-columns: 1fr; }
     .work-group-header {
       display: flex;
       gap: 14px;
       align-items: center;
-      padding: 22px 4px 16px;
+      padding: 20px 14px;
       border-right: 0;
       border-bottom: 1px solid #cbd7e0;
     }
     .work-group-heading { margin-top: 0; }
+    .work-group-number { flex: none; }
     .paper-list a {
       grid-template-columns: 1fr 24px;
       gap: 10px 16px;

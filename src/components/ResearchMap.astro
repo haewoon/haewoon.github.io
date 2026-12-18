@@ -1,0 +1,357 @@
+---
+import papers from "../data/research.json";
+
+import { themes } from "../data/themes";
+
+// Centers in a 640 × 640 square. Neighbors are 200 units apart.
+const centers = [[220,158],[420,158],[158,348],[320,466],[482,348]];
+import ThemeOverlap from "./ThemeOverlap.astro";
+const years = papers.map(p => p.year);
+const first = Math.min(...years);
+const last = Math.max(...years);
+const groups = themes.map(([name,color,question],i) => ({
+  name,color,question, items: papers.filter(p => p.theme === i).sort((a,b) => b.year-a.year)
+}));
+---
+<div id="explorer">
+  <div class="tools">
+    <div role="group" aria-label="Research view">
+      {["Bubbles","Overlap","Side by side","Timeline","List"].map((v,i) => <button data-view={v} aria-pressed={i===0}>{v}</button>)}
+    </div>
+    <select aria-label="Filter by research theme">
+      <option value="">All themes · {papers.length}</option>
+      {groups.map((g,i) => <option value={i}>{g.name} · {g.items.length}</option>)}
+    </select>
+  </div>
+  <p class="hint">Choose a dot for publication details and related reading.</p>
+  <ThemeOverlap />
+  <div class="views" data-layout="Bubbles">
+  <div class="canvas" data-mode="Map" style={`--years:${last-first+1}`}>
+    <svg aria-hidden="true"></svg>
+    {groups.map(({name,color,items,question},i) => (
+      <section style={`--color:${color};--cx:${centers[i][0]/6.4}%;--cy:${centers[i][1]/6.4}%;--size:${(110+items.length*2.1)/6.4}%`} data-theme={i}>
+        <button class="label">{name} <small>{items.length}</small></button>
+        <p class="question">{question}</p>
+        <div class="cloud">
+          {items.map((p,j) => {
+            const angle = j * 2.39996;
+            const fraction = Math.sqrt((j + 0.5) / (items.length - 0.5));
+            const x = fraction * Math.cos(angle);
+            const y = fraction * Math.sin(angle);
+            const atYear = items.filter(x => x.year === p.year);
+            const slot = atYear.indexOf(p);
+            return <button class="dot" data-id={p.id} aria-label={`${p.year} · ${p.title}`}
+              style={`--x:${50+40*x}%;--y:${50+40*y}%;--year:${p.year-first+1};--row:${Math.floor(slot/2)+1};--offset:${atYear.length===1?0:slot%2?8:-8}px`}>
+              <span>{p.year}</span><span>{p.title}</span>
+            </button>
+          })}
+        </div>
+      </section>
+    ))}
+    <div class="years">{Array.from({length:last-first+1},(_,i)=><span>{first+i}</span>)}</div>
+  </div>
+  <div class="companion" aria-label="Publication timeline">
+    {groups.map(({name,color,items},i)=>(
+      <div data-track={i} style={`--color:${color}`}>
+        <strong>{name}</strong>
+        <div class="track">
+          {items.map(p=>{
+            const stack=items.filter(q=>q.year===p.year);
+            const rank=stack.indexOf(p);
+            return <button data-copy={p.id} aria-label={`${p.year} · ${p.title}`}
+              style={`left:${(p.year-first+.5)*100/(last-first+1)}%;top:calc(50% + ${(rank-(stack.length-1)/2)*12}px)`}></button>
+          })}
+        </div>
+      </div>
+    ))}
+    <div class="scale">{Array.from({length:last-first+1},(_,j)=>j).filter(j=>(j%4===0 && j < last-first-1)||j===last-first).map(j=><span style={`left:${(j+.5)*100/(last-first+1)}%`}>{first+j}</span>)}</div>
+  </div>
+  </div>
+  <div class="tip" hidden></div>
+  <dialog aria-labelledby="paper-name">
+    <form method="dialog"><button aria-label="Close">×</button></form>
+    <div class="meta"></div>
+    <h3 id="paper-name"></h3>
+    <p class="topic"></p>
+    <p class="bridge" hidden></p>
+    <a class="source"></a>
+    <a class="selected">Selected work ↓</a>
+    <div class="related"></div>
+  </dialog>
+</div>
+<script>
+  import { membership as papers } from "../data/intersections";
+  import { themes } from "../data/themes";
+  const root = document.querySelector<HTMLElement>("#explorer")!;
+  const canvas = root.querySelector<HTMLElement>(".canvas")!;
+  const filter = root.querySelector("select")!;
+  const modal = root.querySelector("dialog")!;
+  const tip = root.querySelector<HTMLElement>(".tip")!;
+  const svg = root.querySelector("svg")!;
+  const dots = new Map([...root.querySelectorAll<HTMLButtonElement>(".dot")].map(d=>[d.dataset.id!,d]));
+  // Editorial reading paths, not citations or similarity scores.
+  const paths = [
+    ["C3","C9","C49","C96"], ["C16","C91","J22"], ["C33","C85","C94"],
+    ["C55","J12","J20","C90"], ["C49","C68","J12"], ["C94","C87","C95"],
+    ["C16","J16","C81"], ["J20","C85"], ["C90","C93","J23"]
+  ];
+  const edges = paths.flatMap(path=>path.slice(1).map((b,i)=>[path[i],b]));
+  const hint = root.querySelector<HTMLElement>(".hint")!;
+  const mapHint = hint.textContent;
+  const views=root.querySelector<HTMLElement>(".views")!;
+  const wide=matchMedia("(min-width: 1024px)");
+  const compact=matchMedia("(max-width: 700px)");
+  const copies=new Map([...root.querySelectorAll<HTMLButtonElement>("[data-copy]")].map(d=>[d.dataset.copy!,d]));
+  const groups=[...canvas.querySelectorAll<HTMLElement>("section")];
+  function draw(){
+    svg.replaceChildren();
+    if(canvas.dataset.mode!=="Map") return;
+    const layout=views.dataset.layout;
+    if(layout==="Overlap") return;
+    hint.textContent=layout==="Side by side" ? "Point to a paper to locate it in both views. Select a dot for details." : mapHint;
+    if(compact.matches || filter.value) return;
+    const box=canvas.getBoundingClientRect();
+    const center=(el:Element)=>{
+      const r=el.getBoundingClientRect();
+      return [r.left+r.width/2-box.left,r.top+r.height/2-box.top];
+    };
+    const links=new Map<string,number>();
+    for(const pair of edges){
+      const [a,b]=pair.map(id=>dots.get(id)!);
+      const key=[a,b].map(d=>d.closest("section")!.dataset.theme).sort().join("-");
+      const [i,j]=key.split("-").map(Number);
+      if(i!==j) links.set(key,(links.get(key)||0)+1);
+      const line=document.createElementNS(svg.namespaceURI!,"line") as SVGLineElement;
+      [a,b].forEach((dot,k)=>{
+        const [x,y]=center(dot);
+        line.setAttribute("x"+(k+1),String(x));
+        line.setAttribute("y"+(k+1),String(y));
+      });
+      line.dataset.ends=pair.join(" ");
+      svg.append(line);
+    }
+    for(const [key,count] of links){
+      const [a,b]=key.split("-").map(i=>groups[Number(i)].querySelector(".cloud")!);
+      const [x,y]=center(a),[u,v]=center(b);
+      const path=document.createElementNS("http://www.w3.org/2000/svg","path");
+      const length=Math.hypot(u-x,v-y);
+      const start=a.getBoundingClientRect().width/(2*length);
+      const end=b.getBoundingClientRect().width/(2*length);
+      path.setAttribute("d",`M${x+(u-x)*start} ${y+(v-y)*start} Q${(x+u)/2-(v-y)*.08} ${(y+v)/2+(u-x)*.08} ${u-(u-x)*end} ${v-(v-y)*end}`);
+      path.setAttribute("stroke-width",String(1+count));
+      svg.prepend(path);
+    }
+  }
+  const overlap=root.querySelector<HTMLElement>(".overlaps")!;
+  const choices=overlap.querySelectorAll<HTMLButtonElement>("[data-pair]");
+  for (const choice of choices) choice.onclick=()=>{
+    choices.forEach(b=>b.setAttribute("aria-pressed",String(b===choice)));
+    overlap.querySelectorAll<HTMLElement>("[data-panel]").forEach(panel=>panel.hidden=panel.dataset.panel!==choice.dataset.pair);
+  };
+  overlap.onclick=e=>{
+    const id=(e.target as Element).closest<HTMLElement>("[data-paper]")?.dataset.paper;
+    if(id) openPaper(id);
+  };
+  function render(view:string){
+    overlap.hidden=view!=="Overlap";
+    views.hidden=filter.hidden=!overlap.hidden;
+    tip.hidden=true;
+    views.dataset.layout=view;
+    canvas.dataset.mode=["Timeline","List"].includes(view)?view:"Map";
+    views.classList.toggle("single",!!filter.value);
+    root.querySelectorAll<HTMLElement>("[data-track]").forEach(t=>t.hidden=!!filter.value && t.dataset.track!==filter.value);
+    canvas.scrollLeft=0;
+    root.querySelectorAll<HTMLElement>("[data-view]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===view)));
+    canvas.querySelectorAll<HTMLElement>("section").forEach(s=>s.hidden=!!filter.value && s.dataset.theme!==filter.value);
+    hint.textContent = view==="Map" ? mapHint :
+      view==="Timeline" ? "Dots show publication years, including accepted work. Scroll across to explore." : "Choose a title for details and related reading.";
+    if(view==="Overlap") hint.textContent="Choose a pair to compare themes. Select any dot for details.";
+    draw();
+  }
+  new ResizeObserver(draw).observe(canvas);
+  root.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(b=>b.onclick=()=>render(b.dataset.view!));
+  filter.onchange=()=>render(views.dataset.layout!);
+  function resize(){
+    if((!wide.matches && views.dataset.layout==="Side by side")) render("Bubbles");
+    else draw();
+  }
+  wide.onchange=compact.onchange=resize;
+  resize();
+  canvas.querySelectorAll<HTMLButtonElement>(".label").forEach(b=>b.onclick=()=>{
+    filter.value=b.parentElement!.dataset.theme!;
+    render("List");
+    filter.focus({preventScroll:true});
+    root.scrollIntoView({block:"start"});
+  });
+  function openPaper(id:string){
+    const p=papers.find(q=>q.id===id)!;
+    const section=dots.get(id)!.closest("section")!;
+    modal.querySelector(".meta")!.textContent=p.year+" · "+section.querySelector(".label")!.firstChild!.textContent;
+    modal.querySelector("h3")!.textContent=p.title;
+    const secondary=p.tags.slice(1).map(i=>themes[i][0]).join(" · ");
+    const question=p.question;
+    const bridge=modal.querySelector<HTMLElement>(".bridge")!;
+    bridge.hidden=!question;
+    bridge.textContent=question ?? "";
+    modal.querySelector(".topic")!.textContent=p.topic+(secondary ? " · Also in "+secondary : "");
+    const source=modal.querySelector<HTMLAnchorElement>(".source")!;
+    source.href=p.url || "https://scholar.google.com/scholar?q="+encodeURIComponent(p.title);
+    source.textContent=p.url?"View publication ↗":"Search Google Scholar ↗";
+    const selected=modal.querySelector<HTMLAnchorElement>(".selected")!;
+    selected.hidden=!document.getElementById("selected-"+id);
+    selected.href="#selected-"+id;
+    selected.onclick=()=>modal.close();
+    const related=modal.querySelector(".related")!;
+    related.replaceChildren("Related reading");
+    const neighbors=edges.filter(pair=>pair.includes(id)).flat();
+    const shared=p.tags.length>1 ? papers.filter(q=>p.tags.filter(i=>q.tags.includes(i)).length>=2)
+      .sort((a,b)=>Number(b.topic===p.topic)-Number(a.topic===p.topic) || b.year-a.year).map(q=>q.id) : [];
+    const ids=new Set([...shared,...neighbors,...papers.filter(q=>q.topic===p.topic).map(q=>q.id)]);
+    ids.delete(id);
+    for(const key of [...ids].slice(0,3)){
+      const q=papers.find(x=>x.id===key)!;
+      const button=document.createElement("button");
+      button.textContent=q.year+" · "+q.title;
+      button.onclick=()=>openPaper(key);
+      related.append(button);
+    }
+    if(!modal.open) modal.showModal();
+    modal.scrollTop=0;
+    modal.querySelector("button")!.focus();
+  }
+  modal.onclick=e=>{
+    const r=modal.getBoundingClientRect();
+    if(e.target===modal && (e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom)) modal.close();
+  };
+  for(const [id,dot] of [...dots,...copies]){
+    const twin=dot===dots.get(id)?copies.get(id)!:dots.get(id)!;
+    dot.onfocus=()=>twin.classList.add("paired");
+    dot.onblur=()=>twin.classList.remove("paired");
+    dot.onclick=()=>{tip.hidden=true;openPaper(id)};
+    dot.onpointerenter=e=>{
+      if(e.pointerType!=="mouse" || canvas.dataset.mode==="List") return;
+      twin.classList.add("paired");
+      tip.textContent=dot.ariaLabel;
+      tip.hidden=false;
+      const r=dot.getBoundingClientRect();
+      tip.style.left=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,r.left-tip.offsetWidth/2))+"px";
+      tip.style.top=(r.top>tip.offsetHeight+12?r.top-tip.offsetHeight-6:r.bottom+6)+"px";
+      svg.querySelectorAll("line").forEach(l=>l.classList.toggle("active",l.dataset.ends!.split(" ").includes(id)));
+    };
+    dot.onpointerleave=()=>{
+      twin.classList.remove("paired");
+      tip.hidden=true;
+      svg.querySelectorAll(".active").forEach(l=>l.classList.remove("active"));
+    };
+  }
+  addEventListener("scroll",()=>tip.hidden=true,true);
+</script>
+<style>
+  #explorer {margin-top:36px;scroll-margin:16px}
+  button,select {font:inherit;letter-spacing:inherit;color:inherit;cursor:pointer;background:none;border:none;padding:0}
+  .tools,.tools div {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px}
+  .tools {gap:12px;border-top:1px solid var(--rule);padding-top:20px;font-size:14px}
+  .tools div {gap:0}
+  .tools button,select {padding:8px 16px;border-radius:7px}
+  .tools button[aria-pressed=true] {color:#204ac7;font-weight:650}
+  select {border:1px solid var(--rule);max-width:100%;padding:9px}
+  .hint,.question,.topic {font-size:14px;color:var(--ink-soft);margin:16px 0}
+  .canvas {position:relative}
+  .views {contain:inline-size;min-width:0}
+  .canvas[data-mode=Map] {display:flex;flex-wrap:wrap;justify-content:center;row-gap:28px;padding:12px 0}
+  svg {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  svg :global(path) {stroke:#c9d6de;fill:none;stroke-linecap:round}
+  svg :global(line) {opacity:0}
+  svg :global(line.active) {stroke:#203a67;stroke-width:1.5;opacity:1}
+  section {position:relative;min-width:0}
+  [data-mode=Map] section {width:33.33%;text-align:center}
+  .label {color:var(--color);font-size:16px;font-weight:650;position:relative;background:#f8fafc}
+  .label:hover {text-decoration:underline}
+  small {font-size:12px;font-weight:500}
+  [data-mode=Map] .label {display:block;margin:auto;height:50px;padding:0 8px;width:fit-content;max-width:100%}
+  [data-mode=Map] .cloud {width:min(92%,218px);aspect-ratio:1;position:relative;border-radius:50%;margin:auto;background:color-mix(in srgb,var(--color) 7%,transparent);border:1px solid color-mix(in srgb,var(--color) 22%,transparent)}
+  [data-mode=Map] section:nth-of-type(2) .cloud {width:min(84%,198px)}
+  [data-mode=Map] section:nth-of-type(3) .cloud {width:min(80%,184px)}
+  [data-mode=Map] section:nth-of-type(5) .cloud {width:min(75%,166px)}
+  [data-mode=Map] section:nth-of-type(n+4) {display:flex;flex-direction:column-reverse}
+  [data-mode=Map] section:nth-of-type(n+4) .label {margin:0 auto}
+  [data-mode=Map] section[hidden] {display:none}
+  .dot {display:flex;align-items:center;justify-content:center}
+  [data-mode=Map] .dot {position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);width:14%;height:14%;border-radius:50%}
+  .dot::before {content:"";width:46%;aspect-ratio:1;background:var(--color);border-radius:50%;outline:1px solid #fff}
+  .dot:is(:hover,:focus-visible)::before {box-shadow:0 0 0 4px color-mix(in srgb,var(--color) 28%,transparent)}
+  .dot span,.question,.years {display:none}
+  [data-mode=Timeline] {overflow-x:auto}
+  [data-mode=Timeline] section,.years {width:100%;min-width:814px}
+  [data-mode=Timeline] .cloud,[data-mode=Timeline] .years {display:grid;grid-template-columns:repeat(var(--years),1fr)}
+  [data-mode=Timeline] .label {position:sticky;left:0;margin:12px 0 4px}
+  [data-mode=Timeline] .cloud {padding:6px 0;background:repeating-linear-gradient(90deg,#eaf0f6 0 calc(100% / var(--years)),transparent calc(100% / var(--years)) calc(200% / var(--years)))}
+  [data-mode=Timeline] .dot {grid-column:var(--year);grid-row:var(--row);width:16px;height:17px;justify-self:center;translate:var(--offset) 0}
+  [data-mode=Timeline] .dot::before {width:11px}
+  .years {font-size:12px;text-align:center;padding:10px 0;color:var(--ink-soft)}
+  [data-mode=List] section {margin-top:30px}
+  [data-mode=List] .question,[data-mode=List] span {display:block}
+  [data-mode=List] .dot {width:100%;text-align:left;justify-content:start;padding:12px 0;gap:12px;border-top:1px solid var(--rule);font-size:15px}
+  [data-mode=List] .dot::before {width:9px;flex:none}
+  [data-mode=List] .dot:hover {color:var(--color)}
+  .tip {position:fixed;z-index:4;max-width:min(310px,90vw);padding:10px 14px;background:var(--ink);color:white;border-radius:8px;pointer-events:none;font-size:14px}
+  dialog {border:0;border-radius:16px;color:var(--ink);width:min(520px,92vw);padding:28px;max-height:85dvh}
+  dialog::backdrop {background:#091e3866}
+  form {float:right;font-size:24px;line-height:1}
+  form button {width:32px;height:32px}
+  .meta {font-size:14px;color:var(--ink-soft);padding-right:32px}
+  h3 {font-size:22px;line-height:1.3;margin:16px 0}
+  dialog a {font-size:15px;margin-right:16px;color:#234ac2}
+  .related {margin-top:24px;font-size:14px;font-weight:600}
+  .related :global(button) {display:block;text-align:left;font:inherit;font-weight:400;background:none;border:none;border-top:1px solid var(--rule);padding:10px 0;margin-top:6px;color:var(--ink);cursor:pointer;width:100%}
+  .related :global(button:hover) {color:var(--accent)}
+  @media(max-width:700px){
+    [data-mode=Map] section {width:50%}
+    [data-mode=Map] .label {font-size:14px;height:66px;padding:0 3px}
+    [data-mode=Map] section:nth-of-type(n+4) {display:block}
+    [data-mode=Map] section[hidden] {display:none}
+    .canvas[data-mode=Map] {row-gap:8px}
+    select {width:100%}
+  }
+  @media(max-width:700px){svg {display:none}}
+  @media(max-width:540px){
+    [data-mode=Map] section {width:100%}
+    [data-mode=Map] section .label,[data-mode=Map] section:nth-of-type(n+4) .label {height:auto;margin:12px auto}
+    [data-mode=Map] .cloud {width: min(100%,240px)}
+    .canvas[data-mode=Map] {row-gap:18px}
+    svg {display:none}
+  }
+  .companion {display:none}
+  .tools button {border-radius:0;border-bottom:2px solid transparent;padding:8px 12px}
+  .tools button[aria-pressed=true] {box-shadow:none;background:none;border-color:currentColor}
+  @media(max-width:1023px){[data-view="Side by side"]{display:none}}
+  @media(min-width:701px){
+    [data-mode=Map] {width:min(100%,640px);margin:auto;aspect-ratio:1;container-type:inline-size}
+    .canvas[data-mode=Map] {display:block;padding:0}
+    [data-mode=Map] section {position:absolute;left:var(--cx);top:var(--cy);transform:translate(-50%,-50%);width:var(--size);aspect-ratio:1;pointer-events:none}
+    [data-mode=Map] section .cloud:nth-child(3) {width:100%;border:0;background:color-mix(in srgb,var(--color) 9%,transparent)}
+    [data-mode=Map] .label {position:absolute;bottom:102%;left:50%;transform:translateX(-50%);height:auto;width:30cqw;padding:0;background:none;font-size:clamp(13px,2.55cqw,17px);pointer-events:auto;line-height:1.25;text-wrap:balance}
+    [data-mode=Map] section:nth-of-type(n+3) .label {top:103%;bottom:auto}
+    [data-mode=Map] section:is(:nth-of-type(3),:nth-of-type(5)) .label {width:24cqw}
+    [data-mode=Map] .dot {pointer-events:auto;width:14%;height:14%}
+    [data-mode=Map] .dot::before {width:2.15cqw}
+    .single [data-mode=Map] {aspect-ratio:2}
+    .single [data-mode=Map] section {left:50%;top:50%}
+    .single [data-mode=Map] .dot {left:var(--x);top:var(--y)}
+  }
+  @media(min-width:1024px){
+    [data-layout="Side by side"] {display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:24px}
+    [data-layout="Side by side"] .companion {display:block}
+    [data-layout="Side by side"] .label small {display:none}
+    [data-track] {border-top:1px solid var(--rule);padding:5px 0;color:var(--color);font-size:13px}
+    .track,.scale {position:relative;margin:0 12px}
+    .track {height:60px}
+    [data-track="3"] .track {height:136px}
+    [data-track="1"] .track,[data-track="4"] .track {height:94px}
+    .track button,.scale span {position:absolute;transform:translate(-50%,-50%)}
+    .track button {width:11px;height:11px;border-radius:50%;background:currentColor}
+    .scale {height:34px;border-top:1px solid var(--rule);font-size:12px;color:var(--ink-soft)}
+    .scale span {top:16px}
+    .track button:is(:hover,.paired),.dot.paired::before {outline:2px solid var(--ink);outline-offset:2px}
+  }
+</style>

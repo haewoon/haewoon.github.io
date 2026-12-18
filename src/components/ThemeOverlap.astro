@@ -1,0 +1,106 @@
+---
+import { membership, pairs } from "../data/intersections";
+import { themes } from "../data/themes";
+
+const short = ["Attention","Social order","Culture","Representation","AI"];
+const totals = themes.map((_,i)=>membership.filter(p=>p.tags.includes(i)).length);
+const best = pairs.reduce((x,y)=>x.common.length>=y.common.length?x:y);
+
+// One unit of circle area per publication. Invert the intersection area
+// by bisection so the diagram stays accurate when the assignments change.
+function distance(r:number,s:number,count:number){
+  if (!count) return r+s+0.22;
+  let lo = Math.abs(r-s), hi = r+s;
+  for (let n=0;n<48;n++){
+    const d=(lo+hi)/2, x=(d*d+r*r-s*s)/(2*d);
+    const area=r*r*Math.acos(x/r)+s*s*Math.acos((d-x)/s)-d*Math.sqrt(r*r-x*x);
+    if(area>count) lo=d;
+    else hi=d;
+  }
+  return (lo+hi)/2;
+}
+
+function layout({a,b,common}:typeof best) {
+  const r=Math.sqrt(totals[a]/Math.PI), s=Math.sqrt(totals[b]/Math.PI);
+  const d=distance(r,s,common.length);
+  const width=r+d+s, height=2*Math.max(r,s);
+  const circles=[{cx:r,r,theme:a},{cx:r+d,r:s,theme:b}];
+  // Sample the three disjoint regions, then spread dots by choosing the
+  // point furthest from the points already placed and the circle boundaries.
+  const regions=[1,2,3].map(mask=>{
+    const candidates=[];
+    for(let x=0;x<width;x+=.08) for(let y=-height/2;y<height/2;y+=.08){
+      const clearance=Math.min(...circles.map((c,i)=>
+        (c.r-Math.hypot(x-c.cx,y))*(mask & (1<<i)?1:-1)));
+      if(clearance>.14) candidates.push({x,y,score:clearance});
+    }
+    return membership.filter(p=>Number(p.tags.includes(a))+2*Number(p.tags.includes(b))===mask).map(p=>{
+      const chosen=candidates.reduce((u,v)=>u.score>v.score?u:v);
+      const {x,y}=chosen;
+      for(const q of candidates) q.score=Math.min(q.score,Math.hypot(q.x-x,q.y-y)*.64);
+      return {p,x,y,shared:mask===3};
+    });
+  });
+  return {width,height,circles,points:regions.flat()};
+}
+---
+<div class="overlaps" hidden>
+  <div class="choices" role="group" aria-label="Compare two research themes">
+    {pairs.map(pair=>(
+      <button data-pair={pair.a+'-'+pair.b} aria-pressed={pair===best}
+        aria-label={`${themes[pair.a][0]} and ${themes[pair.b][0]}, ${pair.common.length} shared`}>
+        <span style={`color:${themes[pair.a][1]}`}>{short[pair.a]}</span>
+        <span aria-hidden="true">×</span>
+        <span style={`color:${themes[pair.b][1]}`}>{short[pair.b]}</span>
+        <b>{pair.common.length}</b>
+      </button>
+    ))}
+  </div>
+  <div class="comparison" aria-live="polite">
+    {pairs.map(pair=>{
+      const {a,b,common}=pair;
+      const {width,height,circles,points}=layout(pair);
+      return <div data-panel={a+'-'+b} hidden={pair!==best}>
+        <div class="names">{[a,b].map(i=><strong style={`color:${themes[i][1]}`}>{themes[i][0]} · {totals[i]}</strong>)}</div>
+        <div class="diagram" style={`aspect-ratio:${width}/${height}`}>
+          {circles.map(c=><div class="disc" style={`color:${themes[c.theme][1]};left:${100*(c.cx-c.r)/width}%;width:${200*c.r/width}%`}></div>)}
+          {points.map(({p,x,y,shared})=><button class:list={["point",{shared}]} data-paper={p.id}
+            style={`left:${100*x/width}%;top:${50+100*y/height}%;color:${themes[p.theme][1]}`}
+            title={p.year+" · "+p.title} aria-label={p.year+" · "+p.title}></button>)}
+        </div>
+        {common.length ? <details>
+          <summary>Browse {common.length} shared {common.length===1?"paper":"papers"}</summary>
+          {common.slice().sort((x,y)=>y.year-x.year).map(p=><button class="row" data-paper={p.id}><b style={`color:${themes[p.theme][1]}`}>{p.year}</b>{p.title}</button>)}
+        </details> : <p>No papers currently share these two themes.</p>}
+      </div>
+    })}
+    <p>Circle areas include primary and secondary themes. Dot color marks the primary theme. A paper with three themes appears in all three pairs.</p>
+  </div>
+</div>
+<style>
+  .overlaps:not([hidden]) {display:grid;grid-template-columns: minmax(275px,32%) 1fr;gap:clamp(24px,4vw,60px);align-items:center}
+  button,summary {font:inherit;letter-spacing:inherit;background:none;text-align:left;border:0;padding:0;color:inherit;cursor:pointer}
+  .choices button {display:grid;width:100%;grid-template-columns:1fr auto 1.3fr auto;align-items:center;gap:8px;font-size:14px;font-weight:550;padding:11px 8px;border-bottom:1px solid var(--rule)}
+  .choices button[aria-pressed=true],.choices button:hover,.row:hover {background:#e7eef8}
+  .choices button[aria-pressed=true] {box-shadow:inset 3px 0 var(--accent)}
+  .names {display:flex;justify-content:space-between;gap:14px;font-size:16px;text-wrap:balance}
+  .names strong {max-width:48%}
+  .names strong:last-child {text-align:right}
+  .diagram {position:relative;margin:20px auto;container-type:inline-size}
+  .disc,.point {position:absolute;aspect-ratio:1;border-radius:50%}
+  .disc {top:50%;transform:translateY(-50%);background:color-mix(in srgb,currentColor 10%,transparent);border:1px solid color-mix(in srgb,currentColor 50%,transparent)}
+  .point {width:3.4%;transform:translate(-50%,-50%);display:grid;place-items:center}
+  .point::after {content:"";width:61%;aspect-ratio:1;background:currentColor;border-radius:50%;opacity:.65}
+  .point.shared::after,.point:is(:hover,:focus-visible)::after {opacity:1;width:78%;outline:1px solid white}
+  .point:hover {box-shadow:0 0 0 2px currentColor}
+  summary {font-size:15px;color:#204ac7;font-weight:600;padding:12px 0;border-top:1px solid var(--rule)}
+  .row {display:flex;gap:12px;width:100%;padding:10px 4px;font-size:14px;border-top:1px solid var(--rule)}
+  p {font-size:13px;color:var(--ink-soft);margin:8px 0}
+  @media(max-width:860px){
+    .overlaps:not([hidden]) {grid-template-columns:1fr}
+    .choices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}
+    .choices button {display:flex;flex-wrap:wrap;gap:3px 5px;padding:6px 8px;font-size:13px}
+    .choices b {margin-left:auto}
+    .names {font-size:14px}
+  }
+</style>
