@@ -31,7 +31,7 @@
   {"id": "C24", "year": 2015, "title": "Breaking the News: First Impressions Matter on Online News", "theme": 0, "topic": "News flows and audiences", "url": "https://arxiv.org/abs/1503.07921"},
   {"id": "C21", "year": 2014, "title": "Understanding News Geography and Major Determinants of Global News Coverage of Disasters", "theme": 0, "topic": "News flows and audiences", "url": "https://arxiv.org/abs/1410.3710"},
   {"id": "C20", "year": 2014, "title": "A First Look at Global News Coverage of Disasters By Using the GDELT Dataset", "theme": 0, "topic": "News flows and audiences", "url": "https://soda-labo.github.io/downloads/kwak2014first.pdf"},
-  {"id": "C91", "year": 2026, "title": "PLURULE: A challenging benchmark for detecting rule violations of pluralistic communities on social media", "theme": 1, "topic": "Toxicity and rule enforcement", "url": "https://arxiv.org/abs/2605.17187"},
+  {"id": "C91", "year": 2026, "title": "PluRule: A Benchmark for Moderating Pluralistic Communities on Social Media", "theme": 1, "topic": "Toxicity and rule enforcement", "url": "https://aclanthology.org/2026.acl-long.1590/"},
   {"id": "J19", "year": 2024, "title": "The influence of toxic trolling comments on anti-vaccine youtube videos", "theme": 1, "topic": "Toxicity and rule enforcement", "url": null},
   {"id": "C72", "year": 2022, "title": "Understanding Toxicity Triggers on Reddit in the Context of Singapore", "theme": 1, "topic": "Toxicity and rule enforcement", "url": "https://arxiv.org/abs/2204.08806"},
   {"id": "J16", "year": 2022, "title": "PROVOKE: Toxicity trigger detection in conversations from the top 100 subreddits", "theme": 1, "topic": "Toxicity and rule enforcement", "url": null},
