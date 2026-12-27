@@ -10,16 +10,16 @@ Usage:
     python3 update_stats.py --dry-run   # show what would change, no write
 
 Paths are resolved relative to this script, so it just works from anywhere
-as long as the lab repo sits next to this one (Projects/soda-labo-astro/).
+as long as the lab repo sits next to this one (Projects/soda-citations/).
 """
+import argparse
 import json
-import sys
 from datetime import date
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 STATS = HERE / "src" / "data" / "scholar.json"
-LAB_CACHE = (HERE / ".." / "soda-labo-astro" / "web" / "src" / "data" /
+LAB_CACHE = (HERE / ".." / "soda-citations" / "web" / "src" / "data" /
              "scholar_cache.json").resolve()
 SCHOLAR_KEY = "haewoon_kwak"
 
@@ -28,20 +28,21 @@ MONTHS = ("January February March April May June July August September October"
 
 
 def main() -> int:
-    dry = "--dry-run" in sys.argv
-    if not LAB_CACHE.exists():
-        print(f"ERROR: lab cache not found at {LAB_CACHE}", file=sys.stderr)
-        return 1
-
-    info = json.loads(LAB_CACHE.read_text()).get(SCHOLAR_KEY)
-    if not info:
-        print(f"ERROR: {SCHOLAR_KEY} missing in lab cache", file=sys.stderr)
-        return 1
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cache", type=Path, default=LAB_CACHE)
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    info = json.loads(args.cache.read_text()).get(SCHOLAR_KEY)
+    if not info or info.get("scholar_id") != "dcjrz5MAAAAJ":
+        parser.error(f"Missing or incorrect Scholar profile in {args.cache}")
+    for key in ("total_citations", "h_index"):
+        if type(info.get(key)) is not int or info[key] <= 0:
+            parser.error(f"Invalid {key} in {args.cache}")
 
     today = date.today()
     fresh = {
-        "citations": info.get("total_citations") or 0,
-        "h_index": info.get("h_index") or 0,
+        "citations": info["total_citations"],
+        "h_index": info["h_index"],
         "updated": f"{MONTHS[today.month - 1]} {today.year}",
     }
 
@@ -54,7 +55,7 @@ def main() -> int:
         return 0
 
     print(f"New stats: {summary}")
-    if dry:
+    if args.dry_run:
         print(f"(dry-run) {STATS.name} NOT modified. Pass without --dry-run to write.")
         return 0
 
@@ -64,4 +65,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())
